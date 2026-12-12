@@ -33,7 +33,8 @@ def run(stock_code: str, timeout_s: int = 300) -> dict:
     for i in range(1, len(sections) - 1, 2):
         num, title, body = sections[i], sections[i + 1].splitlines()[0], sections[i + 1]
         verdict = "flag" if "❌" in body else ("warn" if "⚠️" in body else "ok")
-        items.append({"rule": title.strip(), "verdict": verdict})
+        first_line = next((ln.strip() for ln in body.splitlines() if "✅" in ln or "❌" in ln or "⚠️" in ln), title.strip())
+        items.append({"rule": title.strip(), "verdict": verdict, "line": first_line})
     flag_count = 0
     m = re.search(r"红旗:\s*(\d+)\s*个", text)
     if m:
@@ -63,7 +64,7 @@ def as_findings(result: dict) -> list:
         findings.append({
             "rule_id": "M", "severity": "high" if it["verdict"] == "flag" else "ok",
             "statement": it["rule"],
-            "evidence": it["line"],
+            "evidence": it.get("line") or it["rule"],
         })
     return findings
 

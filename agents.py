@@ -68,6 +68,50 @@ def _extract_stock(text: str) -> str | None:
     return m.group(1) if m else None
 
 
+def _run_minesweeper(stock: str) -> list[dict]:
+    """真实数据链路：调 minesweeper_client，产出带证据的发现清单。
+
+    失败（未安装/超时/解析空）时回退演示数据，并在 evidence 中注明。
+    """
+    try:
+        import minesweeper_client as mc
+
+        result = mc.run(stock)
+        if result.get("error") or not result.get("items"):
+            raise RuntimeError(result.get("error") or "empty result")
+        findings = mc.as_findings(result)
+        out = []
+        for f in findings:
+            out.append(
+                {
+                    "rule_id": f.get("rule_id", "?"),
+                    "rule": f.get("statement", ""),
+                    "hit": f.get("severity") in ("flag", "veto", "high"),
+                    "evidence": f.get("evidence") or "",
+                }
+            )
+        out.append(
+            {
+                "rule_id": "-",
+                "rule": f"minesweeper 汇总：红旗 {result['flags']} 个 veto={result['veto']} exit={result['exit']}",
+                "hit": None,
+                "evidence": "真实数据（~/bin/minesweeper）",
+            }
+        )
+        return out
+    except Exception as exc:  # noqa: BLE001
+        demo = _demo_findings()
+        demo.append(
+            {
+                "rule_id": "-",
+                "rule": f"minesweeper 调用失败：{type(exc).__name__}",
+                "hit": None,
+                "evidence": "demo 回退",
+            }
+        )
+        return demo
+
+
 # ---------------------------------------------------------------------------
 # 各 agent 的节点逻辑（确定性握手；llm 版替换节点内的生成部分即可）
 # ---------------------------------------------------------------------------
@@ -105,7 +149,7 @@ def executor_node(send: Any) -> Any:
                 pass
         if not stock:
             return {"messages": []}
-        findings = _demo_findings()
+        findings = _run_minesweeper(stock)
         await send.ainvoke(
             {
                 "content": f"执行完成 {stock}：{json.dumps(findings, ensure_ascii=False)}",
