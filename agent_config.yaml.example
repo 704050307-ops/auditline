@@ -1,0 +1,26 @@
+# BAND 三 agent 配置模板
+# ⚠️ 字段名以 app.band.ai 注册后拿到的模板为准（12-14 注册后核对），
+#    目前按 BAND 官方 quickstart 的 Agent.from_config 约定填写。
+#
+# 注册地址：https://app.band.ai
+# 每个 agent 注册一次拿 band_id + api_key，三个 agent 进同一房间。
+
+planner:
+  band_id: "<PLANNER_BAND_ID>"
+  api_key: "<PLANNER_API_KEY>"
+  name: "AuditLine Planner"
+  model: "deepseek-chat"          # 或 deepseek-reasoner；12-14 验证支持的 model id
+
+executor:
+  band_id: "<EXECUTOR_BAND_ID>"
+  api_key: "<EXECUTOR_API_KEY>"
+  name: "AuditLine Executor"
+  model: "deepseek-chat"
+
+reviewer:
+  band_id: "<REVIEWER_BAND_ID>"
+  api_key: "<REVIEWER_API_KEY>"
+  name: "AuditLine Reviewer"
+  model: "deepseek-reasoner"      # 复核用推理更强的档
+
+room: "<ROOM_ID>"
