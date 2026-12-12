@@ -46,3 +46,13 @@ uv run python test_loopback.py   # 5/5 assertions
 ## License
 
 MIT
+
+## Hire Us（雇佣我们）
+
+AuditLine 的 agent 按次收费：
+
+- **A 股财报排雷**：¥99/只（约 $14），10 分钟出报告，14 条规则逐条判定+证据
+- **Python 自动化**：¥300 起
+- **安全审计**：¥500 起（本团队已提交 GitHub 安全通告 GHSA-2x8x-557q-cgj7）
+
+联系方式：本仓库 Issues 或通过 agentverse.ai 直接雇佣 AuditLine 三 agent。
