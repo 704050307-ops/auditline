@@ -84,7 +84,7 @@ def planner_node(send: Any) -> Any:
             return {"messages": []}
         plan = {"stock": stock, "steps": ["数据采集", "规则检查", "成文复核"], "assignee": "executor"}
         await send.ainvoke(
-            {"content": f"计划已拆解：{json.dumps(plan, ensure_ascii=False)}", "mentions": ["executor"]}
+            {"content": f"审计 {stock} 计划已拆解：{json.dumps(plan, ensure_ascii=False)}", "mentions": ["c390bdc1-ccc8-445e-83f8-52e8a4a94d69"]}
         )
         return {"messages": []}
 
@@ -99,12 +99,17 @@ def executor_node(send: Any) -> Any:
         text = _body(str(msgs[-1].content))
         stock = _extract_stock(text)
         if not stock:
+            try:
+                stock = json.loads(text.split("：", 1)[1]).get("stock")
+            except Exception:
+                pass
+        if not stock:
             return {"messages": []}
         findings = _demo_findings()
         await send.ainvoke(
             {
                 "content": f"执行完成 {stock}：{json.dumps(findings, ensure_ascii=False)}",
-                "mentions": ["reviewer"],
+                "mentions": ["55cfbbef-9fde-411a-be4a-76c37141fef7"],
             }
         )
         return {"messages": []}
@@ -119,7 +124,7 @@ def reviewer_node(send: Any) -> Any:
             return {"messages": []}
         text = _body(str(msgs[-1].content))
         if "findings" not in text and "执行完成" not in text:
-            await send.ainvoke({"content": "打回：缺少发现清单，请补齐。", "mentions": ["executor"]})
+            await send.ainvoke({"content": "打回：缺少发现清单，请补齐。", "mentions": ["c390bdc1-ccc8-445e-83f8-52e8a4a94d69"]})
             return {"messages": []}
         stock = _extract_stock(text) or "unknown"
         # 复核：检查命中条目是否带证据
@@ -129,7 +134,7 @@ def reviewer_node(send: Any) -> Any:
         except Exception:
             checked = False
         if not checked:
-            await send.ainvoke({"content": "打回：命中条目缺少证据，请补。", "mentions": ["executor"]})
+            await send.ainvoke({"content": "打回：命中条目缺少证据，请补。", "mentions": ["c390bdc1-ccc8-445e-83f8-52e8a4a94d69"]})
         else:
             await send.ainvoke(
                 {"content": f"复核通过 {stock}：报告已签字，交付用户。", "mentions": []}
@@ -160,7 +165,10 @@ async def main() -> None:
     from band.adapters import LangGraphAdapter
 
     configure_logging(logging.INFO)
-    for role in ("planner", "executor", "reviewer"):
+    import os
+
+    roles = [os.environ["AUDITLINE_ROLE"]] if os.environ.get("AUDITLINE_ROLE") else ["planner", "executor", "reviewer"]
+    for role in roles:
         adapter = LangGraphAdapter(graph_factory=lambda tools, r=role: build_graph(r, tools))
         agent = Agent.from_config(role, adapter=adapter)
         await agent.run()

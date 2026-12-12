@@ -47,7 +47,7 @@ async def run_all() -> None:
     send = FakeSend()
     await planner_node(send)(state(["[user]: 审计 600519"]))
     assert send.calls, "planner 应回话"
-    assert "executor" in send.calls[0]["mentions"], f"planner 应 @executor，实际 {send.calls[0]}"
+    assert any("c390bdc1" in m for m in send.calls[0]["mentions"]), f"planner 应 @executor，实际 {send.calls[0]}"
     assert "600519" in send.calls[0]["content"], "plan 应带股票代码"
     print("PASS 1: planner 收到指令 -> @executor 派活")
 
@@ -56,7 +56,7 @@ async def run_all() -> None:
     plan_text = f"[planner]: 计划已拆解 审计 600519"
     await executor_node(send)(state([plan_text]))
     assert send.calls, "executor 应回话"
-    assert "reviewer" in send.calls[0]["mentions"], f"executor 应 @reviewer，实际 {send.calls[0]}"
+    assert any("55cfbbef" in m for m in send.calls[0]["mentions"]), f"executor 应 @reviewer，实际 {send.calls[0]}"
     assert '"hit"' in send.calls[0]["content"], "发现清单应含规则命中标记"
     print("PASS 2: executor 执行 -> @reviewer 交发现")
 
@@ -71,7 +71,7 @@ async def run_all() -> None:
     send = FakeSend()
     await reviewer_node(send)(state(["[executor]: 我跑完了"]))
     assert send.calls, "reviewer 应打回"
-    assert "executor" in send.calls[0]["mentions"] and "打回" in send.calls[0]["content"], (
+    assert any("c390bdc1" in m for m in send.calls[0]["mentions"]) and "打回" in send.calls[0]["content"], (
         f"应打回 @executor，实际 {send.calls[0]}"
     )
     print("PASS 4: reviewer 发现缺失 -> 打回 @executor")
