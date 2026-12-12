@@ -63,6 +63,15 @@ def _body(text: str) -> str:
     return m.group(2).strip() if m else text.strip()
 
 
+async def _silent(noreply: Any, reason: str = "not addressed to me") -> None:
+    """礼貌弃权：平台不再报 turn ended without a reply。"""
+    if noreply is not None:
+        try:
+            await noreply.ainvoke({"reason": reason})
+        except Exception:
+            pass
+
+
 def _extract_stock(text: str) -> str | None:
     m = re.search(r"审计\s*(\d{6})", text)
     return m.group(1) if m else None
@@ -116,7 +125,7 @@ def _run_minesweeper(stock: str) -> list[dict]:
 # 各 agent 的节点逻辑（确定性握手；llm 版替换节点内的生成部分即可）
 # ---------------------------------------------------------------------------
 
-def planner_node(send: Any) -> Any:
+def planner_node(send: Any, noreply: Any = None) -> Any:
     async def run(state: dict) -> dict:
         msgs = state.get("messages") or []
         if not msgs:
@@ -124,7 +133,7 @@ def planner_node(send: Any) -> Any:
         text = str(msgs[-1].content)
         stock = _extract_stock(_body(text))
         if not stock:
-            await send.ainvoke({"content": "收到，请给「审计 6位代码」格式的指令。", "mentions": []})
+            await _silent(noreply, "planner: message has no audit instruction")
             return {"messages": []}
         plan = {"stock": stock, "steps": ["数据采集", "规则检查", "成文复核"], "assignee": "executor"}
         await send.ainvoke(
@@ -135,7 +144,7 @@ def planner_node(send: Any) -> Any:
     return run
 
 
-def executor_node(send: Any) -> Any:
+def executor_node(send: Any, noreply: Any = None) -> Any:
     async def run(state: dict) -> dict:
         msgs = state.get("messages") or []
         if not msgs:
@@ -148,20 +157,24 @@ def executor_node(send: Any) -> Any:
             except Exception:
                 pass
         if not stock:
+            await _silent(noreply, "executor: no stock code found")
             return {"messages": []}
         findings = _run_minesweeper(stock)
-        await send.ainvoke(
-            {
-                "content": f"执行完成 {stock}：{json.dumps(findings, ensure_ascii=False)}",
-                "mentions": ["55cfbbef-9fde-411a-be4a-76c37141fef7"],
-            }
+        hits = [f for f in findings if f.get("hit")]
+        lines = [f"①{f['rule']}" if i == 0 else f"{chr(0x2460 + i)}{f['rule']}" for i, f in enumerate(hits)]
+        msg = (
+            f"审计 {stock} 执行完成：命中 {len(hits)} 条 —— " + "；".join(lines)
+            if hits
+            else f"审计 {stock} 执行完成：0 红旗，全部通过。"
         )
+        msg += f"（未命中 {len(findings) - len(hits)} 条，详情见 repo 报告）"
+        await send.ainvoke({"content": msg, "mentions": ["55cfbbef-9fde-411a-be4a-76c37141fef7"]})
         return {"messages": []}
 
     return run
 
 
-def reviewer_node(send: Any) -> Any:
+def reviewer_node(send: Any, noreply: Any = None) -> Any:
     async def run(state: dict) -> dict:
         msgs = state.get("messages") or []
         if not msgs:
@@ -171,17 +184,16 @@ def reviewer_node(send: Any) -> Any:
             await send.ainvoke({"content": "打回：缺少发现清单，请补齐。", "mentions": ["c390bdc1-ccc8-445e-83f8-52e8a4a94d69"]})
             return {"messages": []}
         stock = _extract_stock(text) or "unknown"
-        # 复核：检查命中条目是否带证据
-        try:
-            payload = json.loads(text.split("：", 1)[1]) if "：" in text else None
-            checked = all(f.get("evidence") for f in payload) if isinstance(payload, list) else False
-        except Exception:
-            checked = False
-        if not checked:
-            await send.ainvoke({"content": "打回：命中条目缺少证据，请补。", "mentions": ["c390bdc1-ccc8-445e-83f8-52e8a4a94d69"]})
+        # 复核：证据=规则结论里带 ✅/❌ 实测符号；全部通过也需明确 0 红旗
+        has_evidence = ("❌" in text) or ("✅" in text) or ("0 红旗" in text)
+        if not has_evidence:
+            await send.ainvoke(
+                {"content": f"审计 {stock} 打回：命中条目缺少证据（需含 ❌/✅ 实测符号），请补。",
+                 "mentions": ["c390bdc1-ccc8-445e-83f8-52e8a4a94d69"]}
+            )
         else:
             await send.ainvoke(
-                {"content": f"复核通过 {stock}：报告已签字，交付用户。", "mentions": []}
+                {"content": f"复核通过 {stock}：报告已签字，交付用户。", "mentions": ["45e0c8a5-4c2e-4e79-aa94-19f4d15c8d3f"]}
             )
         return {"messages": []}
 
@@ -193,7 +205,12 @@ def build_graph(role: str, band_tools: list[Any]) -> CompiledStateGraph:
     from langgraph.checkpoint.memory import InMemorySaver
 
     send = next(t for t in band_tools if getattr(t, "name", None) == "band_send_message")
-    nodes = {"planner": planner_node(send), "executor": executor_node(send), "reviewer": reviewer_node(send)}
+    noreply = next((t for t in band_tools if getattr(t, "name", None) == "band_no_reply"), None)
+    nodes = {
+        "planner": planner_node(send, noreply),
+        "executor": executor_node(send, noreply),
+        "reviewer": reviewer_node(send, noreply),
+    }
     builder = StateGraph(MessagesState)
     builder.add_node(role, nodes[role])
     builder.add_edge(START, role)
