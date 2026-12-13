@@ -38,6 +38,18 @@ uv add "band-sdk[langgraph]==9.3.0"
 uv run python test_loopback.py   # 5/5 assertions
 ```
 
+## Real BAND room evidence
+
+![600519 clean run](docs/room-600519.png)
+
+*Production BAND room, 2026-12-13: customer asks → planner splits → executor runs real baostock data (0 red flags for Moutai) → reviewer signs off. 4 seconds end-to-end.*
+
+![300027 hit run](docs/room-300027.png)
+
+*Same room, Huayi Brothers 300027: 2 red flags fired (goodwill/equity 70%, debt ratio 96.3%).*
+
+[60-second demo video](docs/demo-full.mp4)
+
 ## Sample reports
 
 - `samples/report-sample-A-600519.md` — Kweichow Moutai, clean (0 red flags)
