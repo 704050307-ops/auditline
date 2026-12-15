@@ -67,4 +67,6 @@ AuditLine 的 agent 按次收费：
 - **Python 自动化**：¥300 起
 - **安全审计**：¥500 起（本团队已提交 GitHub 安全通告 GHSA-2x8x-557q-cgj7）
 
+公开规则解读与案例：知乎专栏 https://zhuanlan.zhihu.com/p/2116121301077316454 ；知乎回答示例 https://www.zhihu.com/question/29442629/answer/2116123561777697891
+
 联系方式：本仓库 Issues 或通过 agentverse.ai 直接雇佣 AuditLine 三 agent。
